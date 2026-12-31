@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Moskov TO</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0e0e12; color:#e8e8ec;
+    font-family:"Segoe UI", Roboto, Arial, sans-serif; user-select:none; -webkit-user-select:none; }
+  #app { position:fixed; inset:0; display:flex; flex-direction:column; }
+  #bar { height:34px; flex:none; display:flex; align-items:center; padding:0 10px; gap:10px;
+    background:#17171d; border-bottom:1px solid #2a2a33; font-size:12px; }
+  #bar .money { color:#ffd257; font-weight:700; margin-left:auto; }
+  #bar .time { color:#9aa0ab; }
+  #hud { height:30px; flex:none; display:flex; gap:6px; padding:0 10px; align-items:center;
+    background:#1b1b23; font-size:11px; color:#cfd3da; }
+  #hud .need { flex:1; max-width:90px; background:#23232d; border-radius:6px; padding:3px 6px;
+    display:flex; flex-direction:column; gap:1px; }
+  #hud .need .l { display:flex; justify-content:space-between; }
+  #hud .need .bar { height:5px; background:#353542; border-radius:3px; overflow:hidden; }
+  #hud .need .bar i { display:block; height:100%; width:100%; background:#5c8a3c; }
+  #hud .need .bar.low i { background:#d24a3f; }
+  #hud .need.warn { color:#ff9b57; }
+  #scene { flex:1; position:relative; overflow:hidden; background:#20202a; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  #hud2 { position:absolute; top:8px; right:8px; z-index:3; display:flex; flex-direction:column; gap:6px; }
+  #hud2 .btn { background:rgba(20,20,28,.82); border:1px solid #3a3a46; color:#e8e8ec;
+    border-radius:8px; padding:6px 10px; font-size:12px; cursor:pointer; }
+  #hud2 .btn:active { filter:brightness(1.25); }
+  #pan { position:absolute; inset:0; z-index:5; display:none; flex-direction:column;
+    background:rgba(12,12,16,.92); }
+  #pan.open { display:flex; }
+  #pan .head { height:40px; flex:none; display:flex; align-items:center; justify-content:space-between;
+    padding:0 14px; border-bottom:1px solid #2a2a33; background:#1a1a22; }
+  #pan .head .t { font-size:14px; font-weight:700; }
+  #pan .head .x { font-size:18px; color:#9aa0ab; cursor:pointer; padding:4px 8px; }
+  #pan .body { flex:1; overflow-y:auto; padding:14px; font-size:13px; line-height:1.5; }
+  #pan .body .sec { margin-bottom:16px; }
+  #pan .body .sec .n { font-size:12px; color:#9aa0ab; text-transform:uppercase; letter-spacing:.5px;
+    margin-bottom:6px; }
+  #pan .body .row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid #26262f; }
+  #pan .body .row b { color:#ffd257; }
+  #pan .foot { flex:none; padding:12px 14px; border-top:1px solid #2a2a33; display:flex; gap:8px; }
+  #pan .btn { flex:1; background:#2f3f5c; border:none; color:#fff; border-radius:8px; padding:11px;
+    font-size:13px; font-weight:600; cursor:pointer; }
+  #pan .btn:active { filter:brightness(1.2); }
+  #pan .btn.ghost { background:#23232d; color:#cfd3da; }
+  .dlg { position:absolute; inset:0; z-index:10; display:none; flex-direction:column; justify-content:flex-end;
+    background:rgba(8,8,12,.78); }
+  .dlg.open { display:flex; }
+  .dlg .box { background:#1b1b24; border-top:2px solid #3d3d4a; border-radius:14px 14px 0 0;
+    padding:16px 16px 20px; max-height:62%; overflow-y:auto; }
+  .dlg .box .who { font-size:12px; color:#9aa0ab; margin-bottom:6px; }
+  .dlg .box .txt { font-size:14px; line-height:1.55; margin-bottom:14px; }
+  .dlg .box .ch { display:flex; flex-direction:column; gap:8px; }
+  .dlg .box .ch button { text-align:left; background:#23232e; border:1px solid #393945; color:#e8e8ec;
+    border-radius:10px; padding:12px 14px; font-size:13px; cursor:pointer; }
+  .dlg .box .ch button:active { filter:brightness(1.25); }
+  #toast { position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:7;
+    background:rgba(20,20,28,.92); border:1px solid #3d3d4a; border-radius:10px; padding:10px 16px;
+    font-size:13px; color:#e8e8ec; display:none; max-width:88%; text-align:center; }
+  #toast.show { display:block; }
+  #boot { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; background:#0e0e14; }
+  #boot .logo { font-size:30px; font-weight:800; letter-spacing:2px; color:#fff; margin-bottom:6px; }
+  #boot .sub { font-size:13px; color:#9aa0ab; margin-bottom:26px; }
+  #boot .go { background:#2f3f5c; border:none; color:#fff; font-size:15px; font-weight:700;
+    border-radius:12px; padding:14px 46px; cursor:pointer; }
+  #boot .go:active { filter:brightness(1.25); }
+  #boot .hint { margin-top:18px; font-size:11px; color:#6b6b76; text-align:center; }
+</style>
+</head>
+<body>
+<div id="boot">
+  <div class="logo">MOSKOV TO</div>
+  <div class="sub">Симулятор жизни в Москве · как в Kuragan RP</div>
+  <button class="go" onclick="startGame()">ИГРАТЬ</button>
+  <div class="hint">Работает офлайн · сохраняется на этом телефоне</div>
+</div>
+<div id="app" style="display:none">
+  <div id="bar">
+    <span id="locName">Автовокзал</span>
+    <span class="time" id="clock">--:--</span>
+    <span class="money" id="money">1000 ₽</span>
+  </div>
+  <div id="hud">
+    <div class="need" id="needFood"><div class="l"><span>Еда</span><span id="foodV">100</span></div>
+      <div class="bar"><i id="foodBar"></i></div></div>
+    <div class="need" id="needWater"><div class="l"><span>Питьё</span><span id="waterV">100</span></div>
+      <div class="bar"><i id="waterBar"></i></div></div>
+    <div class="need" id="needTired"><div class="l"><span>Усталость</span><span id="tiredV">0</span></div>
+      <div class="bar"><i id="tiredBar" style="background:#5a6a7a"></i></div></div>
+  </div>
+  <div id="scene">
+    <canvas id="cv"></canvas>
+    <div id="hud2">
+      <div class="btn" onclick="openPan('char')">👤</div>
+      <div class="btn" onclick="openPan('stats')">📊</div>
+      <div class="btn" onclick="openPan('map')">🗺</div>
+    </div>
+    <div id="toast"></div>
+    <!-- Персонаж -->
+    <div id="panChar" class="pan"><div class="head"><span class="t">Персонаж</span><span class="x" onclick="closePan()">✕</span></div>
+      <div class="body"><div id="charBody"></div></div><div class="foot"><button class="btn ghost" onclick="closePan()">Закрыть</button></div></div>
+    <!-- Статистика -->
+    <div id="panStats" class="pan"><div class="head"><span class="t">Статистика</span><span class="x" onclick="closePan()">✕</span></div>
+      <div class="body"><div id="statsBody"></div></div><div class="foot"><button class="btn ghost" onclick="closePan()">Закрыть</button></div></div>
+    <!-- Карта -->
+    <div id="panMap" class="pan"><div class="head"><span class="t">Карта Москвы</span><span class="x" onclick="closePan()">✕</span></div>
+      <div class="body"><div id="mapBody"></div></div><div class="foot"><button class="btn" onclick="teleportPrompt()">Ехать</button><button class="btn ghost" onclick="closePan()">Закрыть</button></div></div>
+  </div>
+  <!-- Диалог -->
+  <div id="dlg" class="dlg"><div class="box"><div class="who" id="dlgWho"></div><div class="txt" id="dlgTxt"></div><div class="ch" id="dlgCh"></div></div></div>
+</div>
+<script>
+"use strict";
+// ===== Данные =====
+const PLACES = [
+  {id:"vokzal", name:"Автовокзал", x:120, y:300, color:"#4a5568", icon:"🏚", desc:"Серый бетон, запах дизеля. Отсюда всё начинается.", work:null},
+  {id:"shakhta", name:"Шахта", x:360, y:150, color:"#6b532e", icon:"⛏", desc:"Заброшенный карьер за кольцевой. Платят за смену руды.", work:{name:"Шахта", pay:180, need:"усталость", msg:"Смена в забое. Руки гудят."}},
+  {id:"lesopilka", name:"Лесопилка", x:620, y:230, color:"#7a5b3a", icon:"🪵", desc:"Опилки в воздухе, визжит пила. Сдельно за кубы.", work:{name:"Лесопилка", pay:150, need:"усталость", msg:"Куб досок за смену. Спина не гнётся."}},
+  {id:"ferma", name:"Ферма", x:90, y:470, color:"#5b7a3a", icon:"🚜", desc:"Теплицы у реки. Работа с рассвета.", work:{name:"Ферма", pay:130, need:"усталость", msg:"Полол грядки до обеда. Пахнет землёй."}},
+  {id:"skuterRent", name:"Прокат скутеров", x:250, y:360, color:"#3a6b7a", icon:"🛵", desc:"Узбек на «табуретке» у ларька. 150 ₽ в час.", rent:true},
+  {id:"meriya", name:"Мэрия", x:480, y:420, color:"#7a3a5b", icon:"🏛", desc:"Жёлтое здание с колоннами. Внутри очередь."},
+  {id:"magazin", name:"Продуктовый", x:330, y:470, color:"#3a7a5b", icon:"🛒", desc:"24 часа. Хлеб, вода, доширак."},
+  {id:"nochevka", name:"Ночлежка", x:560, y:150, color:"#5a4a6a", icon:"🛏", desc:"Двухъярусные койки, запах хлорки. 60 ₽ за ночь."}
+];
+const CLOTHES = {
+  m:[{n:"Рваная куртка", d:"Синтепон торчит из рукава."},{n:"Спортивные штаны", d:"Провисшие колени, чужая обувь."},{n:"Плащ-дождевик", d:"Клеёнка на голое тело, шуршит."}],
+  f:[{n:"Пальто с чужого плеча", d:"На два размера больше, пахнет нафталином."},{n:"Юбка и свитер", d:"Свитер в катышках, юбка до щиколоток."},{n:"Болоньевая куртка", d:"Выгоревшая, молния заедает."}]
+};
+const PASSPORT_COST = 0; // как в Kuragan: ключ-цель, не платный барьер для теста
+// ===== Состояние =====
+let S = null;
+function makeState(){
+  return {
+    name:"", surname:"", sex:"m", cloth:0,
+    money:1000, place:"vokzal",
+    food:100, water:100, tired:0,
+    hour:9, day:1, minute:0,
+    passport:false, passportStep:0, passportWait:0,
+    scooter:false, scooterMin:0,
+    job:null, jobLeft:0,
+    stats:{worked:0, earned:0, eaten:0, slept:0, km:0, failed:0},
+    dead:false, deadReason:""
+  };
+}
+// ===== Время (московское, реальное давление) =====
+function tickMinutes(n){
+  S.minute += n;
+  while(S.minute >= 60){ S.minute -= 60; S.hour++; }
+  while(S.hour >= 24){ S.hour -= 24; S.day++; }
+  // потребности растут со временем + бег
+  const run = S.running ? 1.6 : 1.0;
+  S.food = Math.max(0, S.food - 0.18*n*run);
+  S.water = Math.max(0, S.water - 0.22*n*run);
+  if(S.running) S.tired = Math.min(100, S.tired + 0.5*n);
+  // скутер тикает
+  if(S.scooter){ S.scooterMin -= n; if(S.scooterMin<=0){ S.scooter=false; toast("Скутер: время аренды вышло."); } }
+  // работа
+  if(S.jobLeft>0){ S.jobLeft--; if(S.jobLeft<=0){ finishJob(); } }
+  // очередь за паспортом
+  if(S.passportStep===1){ S.passportWait--; if(S.passportWait<=0){ S.passportStep=2; toast("Очередь подошла. К столу!"); } }
+  if(S.food===0 || S.water===0){ healthDrain(); }
+}
+function healthDrain(){
+  if(S.dead) return;
+  // по-кургански: не game over, а падение на дно
+  S.dead = true; S.deadReason = (S.food===0) ? "Голод" : "Жажда";
+  S.money = Math.max(0, S.money-400); S.food=40; S.water=40; S.tired=80;
+  S.place = "nochevka"; S.scooter=false; S.job=null; S.jobLeft=0;
+  S.stats.failed++;
+  openDlg("Ночлежка","Ты отключился на тротуаре. Очнулся в ночлежке, без денег и скутера. Живой — и это по-кургански главное.","Ок",()=>{});
+}
+// ===== Работы =====
+function startJob(p){
+  if(S.dead){ toast("Сначала поднимись со дна."); return; }
+  if(S.jobLeft>0){ toast("Ты уже на смене."); return; }
+  if(S.food<25 || S.water<25){ toast("Слишком голоден/хочет пить — сначала поешь."); return; }
+  S.job = p.work; S.jobLeft = 3; // ~3 тика смены
+  toast("Смена на "+p.work.name+" началась. Жди окончания.");
+}
+function finishJob(){
+  const w = S.job; S.job = null;
+  S.money += w.pay; S.stats.earned += w.pay; S.stats.worked++;
+  S.tired = Math.min(100, S.tired + 30);
+  S.food = Math.max(0, S.food-8); S.water = Math.max(0, S.water-10);
+  toast(w.msg + " +" + w.pay + " ₽");
+}
+// ===== Мэрия / паспорт =====
+function meriyaEnter(){
+  if(S.place!=="meriya"){ toast("Ты не в мэрии."); return; }
+  if(S.passport){ openDlg("Паспортный стол","Паспорт у тебя уже есть. Что ещё?","Ок",()=>{}); return; }
+  if(S.passportStep===0){
+    openDlg("Паспортный стол","— Заявление. Фамилия, имя?\n— "+S.surname+" "+S.name+".\nК окошку, жди очередь.","Встать в очередь",()=>{
+      S.passportStep = 1; S.passportWait = 4; toast("Очередь. Минуты тикают.");
+    });
+  } else if(S.passportStep===1){
+    openDlg("Очередь","Ещё не подошла. Не отходи — отойдёшь, всё сначала.","Ждать",()=>{});
+  } else if(S.passportStep===2){
+    openDlg("Паспортный стол","— "+S.surname+"?\n— Я.\n— Держи. Гражданин.\nПаспорт выдан. Теперь: работа официально, районы, банк.","Взять паспорт",()=>{
+      S.passport = true; S.passportStep = 3;
+      S.stats.mile = (S.stats.mile||0)+1;
+      toast("Паспорт на руках. Город открыт.");
+    });
+  }
+}
+// ===== Скутер =====
+function rentScooter(){
+  if(S.place!=="skuterRent"){ toast("Прокат у ларька, не здесь."); return; }
+  if(S.scooter){ toast("У тебя уже скутер. Время: "+S.scooterMin+" мин."); return; }
+  if(S.money < 150){ toast("Не хватает: нужно 150 ₽, у тебя "+S.money+" ₽."); return; }
+  S.money -= 150; S.scooter = true; S.scooterMin = 60; S.stats.km += 0;
+  toast("Скутер твой. 1 час. Не бросай — увезут.");
+}
+// ===== Диалог =====
+let dlgResolve = null;
+function openDlg(who, txt, btnTxt, fn){
+  document.getElementById("dlgWho").textContent = who;
+  document.getElementById("dlgTxt").textContent = txt;
+  const ch = document.getElementById("dlgCh"); ch.innerHTML = "";
+  const b = document.createElement("button"); b.textContent = btnTxt;
+  b.onclick = ()=>{ document.getElementById("dlg").classList.remove("open"); if(fn) fn(); };
+  ch.appendChild(b);
+  document.getElementById("dlg").classList.add("open");
+}
+// ===== Панели =====
+function openPan(id){
+  if(id==="char") renderChar();
+  if(id==="stats") renderStats();
+  if(id==="map") renderMap();
+  document.getElementById("pan"+id.charAt(0).toUpperCase()+id.slice(1)).classList.add("open");
+}
+function closePan(){ document.querySelectorAll(".pan").forEach(p=>p.classList.remove("open")); }
+function renderChar(){
+  const c = CLOTHES[S.sex][S.cloth];
+  document.getElementById("charBody").innerHTML =
+    "<div class='sec'><div class='n'>Кто</div><div class='row'><span>Имя</span><b>"+S.name+" "+S.surname+"</b></div>"+
+    "<div class='row'><span>Пол</span><b>"+(S.sex==="m"?"мужской":"женский")+"</b></div></div>"+
+    "<div class='sec'><div class='n'>Одежда (старт)</div><div class='row'><span>"+c.n+"</span><b>надето</b></div>"+
+    "<div style='color:#9aa0ab;font-size:12px;margin-top:4px'>"+c.d+"</div></div>"+
+    "<div class='sec'><div class='n'>Документы</div><div class='row'><span>Паспорт</span><b>"+(S.passport?"есть":"нет — в мэрию")+"</b></div></div>";
+}
+function renderStats(){
+  const st = S.stats;
+  document.getElementById("statsBody").innerHTML =
+    "<div class='sec'><div class='n'>Путь</div>"+
+    "<div class='row'><span>Смен отработано</span><b>"+st.worked+"</b></div>"+
+    "<div class='row'><span>Заработано всего</span><b>"+st.earned+" ₽</b></div>"+
+    "<div class='row'><span>Поел раз</span><b>"+st.eaten+"</b></div>"+
+    "<div class='row'><span>Падений на дно</span><b>"+st.failed+"</b></div>"+
+    "<div class='row'><span>День</span><b>"+S.day+"</b></div></div>";
+}
+function renderMap(){
+  let h = "<div class='sec'><div class='n'>Районы</div>";
+  PLACES.forEach(p=>{
+    const cur = p.id===S.place ? " · вы здесь" : "";
+    h += "<div class='row'><span>"+p.icon+" "+p.name+cur+"</span><b>"+p.x+","+p.y+"</b></div>";
+  });
+  h += "</div><div class='sec'><div class='n'>Как ехать</div><div style='color:#cfd3da;font-size:12px'>На скутере — до любой точки. Без него — только пешком по соседним.</div></div>";
+  document.getElementById("mapBody").innerHTML = h;
+}
+function teleportPrompt(){
+  closePan();
+  openDlg("Карта","Куда? На скутере — быстро. Пешком — только рядом.","К мэрии",()=>{ goPlace("meriya"); },
+    "На шахту",()=>{ goPlace("shakhta"); },
+    "Прокат скутеров",()=>{ goPlace("skuterRent"); });
+}
+function goPlace(id){
+  const p = PLACES.find(x=>x.id===id); if(!p) return;
+  if(S.scooter){ S.stats.km += 6; toast("Поехал на скутере → "+p.name); }
+  else { S.tired = Math.min(100, S.tired+12); toast("Пешком до "+p.name+". Устал."); }
+  S.place = id; closePan(); draw();
+}
+// ===== Toast =====
+let toastT=null;
+function toast(msg){
+  const el = document.getElementById("toast"); el.textContent = msg; el.classList.add("show");
+  clearTimeout(toastT); toastT = setTimeout(()=>el.classList.remove("show"), 2600);
+}
+// ===== Сохранение (localStorage — тест, потом сервер) =====
+function save(){ try{ localStorage.setItem("moskovto_save", JSON.stringify(S)); }catch(e){} }
+function load(){
+  try{ const d = localStorage.getItem("moskovto_save"); if(d){ S = JSON.parse(d); return true; } }catch(e){}
+  return false;
+}
+// ===== Отрисовка =====
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+function resize(){ cv.width = innerWidth; cv.height = innerHeight * 0.84; }
+addEventListener("resize", resize);
+function draw(){
+  ctx.fillStyle = "#20202a"; ctx.fillRect(0,0,cv.width,cv.height);
+  const p = PLACES.find(x=>x.id===S.place);
+  // фон района
+  ctx.fillStyle = p.color+"22"; ctx.fillRect(0,0,cv.width,140);
+  ctx.fillStyle = "#e8e8ec"; ctx.font = "bold 22px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(p.icon, cv.width/2, 70);
+  ctx.font = "15px sans-serif"; ctx.fillStyle = "#cfd3da";
+  ctx.fillText(p.name, cv.width/2, 96);
+  ctx.font = "12px sans-serif"; ctx.fillStyle = "#9aa0ab";
+  ctx.fillText(p.desc, cv.width/2, 118);
+  // персонаж
+  ctx.textAlign = "center";
+  const clothes = CLOTHES[S.sex][S.cloth];
+  ctx.font = "34px sans-serif";
+  ctx.fillText(S.sex==="m" ? "🧍" : "🧍‍♀️", cv.width/2, 230);
+  ctx.font = "13px sans-serif"; ctx.fillStyle = "#ffd257";
+  ctx.fillText(S.name+" "+S.surname, cv.width/2, 262);
+  ctx.font = "11px sans-serif"; ctx.fillStyle = "#9aa0ab";
+  ctx.fillText(clothes.n, cv.width/2, 278);
+  // кнопки действий под ногами
+  const btnY = 330;
+  drawBtn("🏃 Бежать", 40, btnY, ()=>{ S.running = true; setTimeout(()=>S.running=false, 2000); toast("Бег: усталость растёт."); });
+  drawBtn("🚶 Идти", 150, btnY, ()=>{ goNeighbor(); });
+  if(p.work) drawBtn("💪 Смена", 260, btnY, ()=>startJob(p));
+  if(p.rent) drawBtn("🛵 Аренда", 370, btnY, ()=>rentScooter());
+  if(p.id==="meriya") drawBtn("🏛 Внутрь", 480, btnY, ()=>meriyaEnter());
+  if(p.id==="magazin") drawBtn("🛒 Купить", 590, btnY, ()=>shop());
+  if(p.id==="nochevka") drawBtn("🛏 Ночь", 700, btnY, ()=>sleep());
+  // подсказка
+  ctx.fillStyle = "#6b6b76"; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
+  ctx.fillText("Нажми на кнопку внизу · время идёт · не забывай есть и пить", 14, cv.height-12);
+}
+function drawBtn(txt,x,y,fn){
+  ctx.fillStyle = "#2f3f5c"; ctx.beginPath(); ctx.roundRect(x,y,104,40,10); ctx.fill();
+  ctx.fillStyle = "#fff"; ctx.font = "12px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(txt, x+52, y+25);
+  // hit area: onclick handled globally below
+  if(!window._btns) window._btns=[];
+  window._btns.push({x,y,w:104,h:40,fn});
+}
+function shop(){
+  openDlg("Продуктовый","— Хлеб 60 ₽, вода 40 ₽, доширак 85 ₽.\nЧто берёшь?","Хлеб",()=>{ if(S.money>=60){S.money-=60;S.food=Math.min(100,S.food+35);S.stats.eaten++;toast("Хлеб. +35 еды.");}else toast("Не хватает."); },
+    "Вода",()=>{ if(S.money>=40){S.money-=40;S.water=Math.min(100,S.water+45);toast("Вода. +45 питья.");}else toast("Не хватает."); },
+    "Доширак",()=>{ if(S.money>=85){S.money-=85;S.food=Math.min(100,S.food+55);S.water=Math.min(100,S.water+15);S.stats.eaten++;toast("Доширак. Сытый.");}else toast("Не хватает."); });
+}
+function sleep(){
+  if(S.money<60){ toast("Ночлежка: 60 ₽ за ночь. У тебя "+S.money+" ₽."); return; }
+  S.money -= 60; S.tired = 0; S.food = Math.max(0,S.food-10); S.water = Math.max(0,S.water-15);
+  S.stats.slept++; tickMinutes(480); // 8 часов
+  toast("Ночь прошла. Усталость сброшена.");
+}
+function goNeighbor(){
+  const order = ["vokzal","ferma","skuterRent","magazin","meriya","shakhta","lesopilka","nochevka"];
+  const i = order.indexOf(S.place);
+  const next = order[(i+1)%order.length];
+  goPlace(next);
+}
+// ===== Цикл =====
+let last = Date.now();
+function loop(){
+  const now = Date.now();
+  if(now - last >= 60000){ tickMinutes(1); last = now; }
+  updHud(); draw(); save();
+  requestAnimationFrame(loop);
+}
+function updHud(){
+  document.getElementById("money").textContent = S.money + " ₽";
+  document.getElementById("clock").textContent = String(S.hour).padStart(2,"0")+":"+String(S.minute).padStart(2,"0");
+  const f = Math.round(S.food), w = Math.round(S.water), t = Math.round(S.tired);
+  setNeed("food",f,100); setNeed("water",w,100); setNeed("tired",t,0);
+}
+function setNeed(id,val,inv){
+  const bar = document.getElementById(id+"Bar"), v = document.getElementById(id+"V");
+  const pct = Math.max(0,Math.min(100, val));
+  v.textContent = pct;
+  bar.style.width = pct+"%";
+  const el = document.getElementById("need"+id.charAt(0).toUpperCase()+id.slice(1));
+  el.classList.toggle("low", pct<30); el.classList.toggle("warn", pct<30);
+}
+// ===== Старт =====
+function startGame(){
+  if(load()){ document.getElementById("boot").style.display="none"; document.getElementById("app").style.display="flex"; resize(); loop(); return; }
+  // создание персонажа — в диалоге
+  const name = prompt("Имя персонажа:") || "Безымянный";
+  const surname = prompt("Фамилия:") || "Путник";
+  const sex = confirm("Мужской пол? ОК — да, Отмена — женский") ? "m" : "f";
+  S = makeState(); S.name = name; S.surname = surname; S.sex = sex; S.cloth = Math.floor(Math.random()*3);
+  document.getElementById("boot").style.display="none";
+  document.getElementById("app").style.display="flex";
+  resize(); loop();
+  toast("Автовокзал. В кармане 1000 ₽. Цель: скутер и паспорт.");
+}
+// клик по canvas — кнопки действий
+cv.addEventListener("click", e=>{
+  const r = cv.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if(!window._btns) return;
+  window._btns.forEach(b=>{ if(x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+b.h){ b.fn(); } });
+  window._btns = [];
+});
+// глобальный диалог-решатель (последняя кнопка)
+document.getElementById("dlgCh").addEventListener("click", e=>{
+  const b = e.target.closest("button"); if(b && b.onclick) b.onclick();
+});
+</script>
+</body>
+</html>
